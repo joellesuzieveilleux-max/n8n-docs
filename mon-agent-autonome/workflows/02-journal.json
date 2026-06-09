@@ -1,0 +1,78 @@
+{
+  "name": "Agent Autonome - Journal",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "journal-trigger",
+      "name": "Quand l'agent appelle le journal",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "REMPLACER_PAR_ID_GOOGLE_SHEET",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Journal",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ $now.toISO() }}",
+            "Action": "={{ $json.action }}",
+            "Details": "={{ $json.details }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "journal-append",
+      "name": "Ecrire dans Google Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [240, 0],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REMPLACER_PAR_ID_GOOGLE_SHEETS",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ 'Journalise: ' + $json.action }}",
+        "options": {}
+      },
+      "id": "journal-respond",
+      "name": "Confirmer a l'agent",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [480, 0]
+    }
+  ],
+  "connections": {
+    "Quand l'agent appelle le journal": {
+      "main": [[{ "node": "Ecrire dans Google Sheet", "type": "main", "index": 0 }]]
+    },
+    "Ecrire dans Google Sheet": {
+      "main": [[{ "node": "Confirmer a l'agent", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": ["agent-autonome"]
+}

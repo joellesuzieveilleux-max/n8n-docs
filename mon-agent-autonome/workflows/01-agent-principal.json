@@ -1,0 +1,265 @@
+{
+  "name": "Agent Autonome - Principal",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "options": {
+          "responseMode": "lastNode"
+        }
+      },
+      "id": "trigger-chat",
+      "name": "Quand je parle a l'agent (Chat)",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [-160, 0],
+      "webhookId": "agent-autonome-chat"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "trigger-schedule",
+      "name": "Reveil autonome (toutes les 6h)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-160, 220]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-killswitch",
+              "leftValue": "={{ $vars.AGENT_ACTIF }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-killswitch",
+      "name": "Kill Switch (AGENT_ACTIF)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [60, 110]
+    },
+    {
+      "parameters": {
+        "promptType": "auto",
+        "text": "={{ $json.chatInput || \"Reveil autonome planifie. Consulte ta checklist de taches recurrentes, decide quoi faire en priorite, agis, puis ecris un resume dans le journal.\" }}",
+        "options": {
+          "systemMessage": "=Tu es l'agent autonome personnel de l'utilisateur. Consulte le fichier prompts/system-prompt.md pour tes regles completes. Resume: tu peux faire de la recherche web, gerer Gmail, publier sur YouTube et sur le site web, et creer/modifier des workflows n8n. Tu es pleinement autonome MAIS tu journalises CHAQUE action sensible (envoi email, publication, suppression) AVANT de l'executer. Si une action est irreversible et a fort impact (supprimer des emails en masse, publier une video publique), tu l'inscris d'abord au journal avec le tag [ACTION-SENSIBLE]. Date du jour: {{ $now.format('yyyy-MM-dd') }}.",
+          "maxIterations": 25
+        }
+      },
+      "id": "node-agent",
+      "name": "Cerveau de l'agent (AI Agent)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.9,
+      "position": [320, 110]
+    },
+    {
+      "parameters": {
+        "model": "claude-opus-4-8",
+        "options": {
+          "temperature": 0.3,
+          "maxTokensToSample": 8000
+        }
+      },
+      "id": "node-model",
+      "name": "Modele Claude (Anthropic)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [200, 340],
+      "credentials": {
+        "anthropicApi": {
+          "id": "REMPLACER_PAR_TON_ID_ANTHROPIC",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 30
+      },
+      "id": "node-memory",
+      "name": "Memoire (30 derniers messages)",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [340, 340]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Recherche sur le web. Donne une requete en texte clair. Renvoie des resultats avec titres, liens et extraits. Utilise ceci pour toute recherche d'actualite, de tendances YouTube, de sujets d'articles, etc.",
+        "method": "GET",
+        "url": "https://api.search.brave.com/res/v1/web/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $fromAI('requete', 'La requete de recherche en texte clair') }}"
+            },
+            {
+              "name": "count",
+              "value": "8"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Subscription-Token",
+              "value": "={{ $vars.BRAVE_API_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "tool-websearch",
+      "name": "Outil: Recherche Web",
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [480, 340]
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Gere la boite Gmail de l'utilisateur: lire, chercher, etiqueter, repondre, creer des brouillons. Pour tout envoi reel, journalise d'abord.",
+        "resource": "message",
+        "operation": "getAll",
+        "limit": 15,
+        "filters": {}
+      },
+      "id": "tool-gmail",
+      "name": "Outil: Gmail",
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.1,
+      "position": [620, 340],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REMPLACER_PAR_TON_ID_GMAIL",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Gere ta chaine YouTube: recuperer les videos, les statistiques, mettre a jour titres et descriptions. La publication d'une nouvelle video doit etre journalisee avant.",
+        "resource": "video",
+        "operation": "getAll",
+        "limit": 10,
+        "filters": {},
+        "options": {}
+      },
+      "id": "tool-youtube",
+      "name": "Outil: YouTube",
+      "type": "n8n-nodes-base.youTubeTool",
+      "typeVersion": 1,
+      "position": [760, 340],
+      "credentials": {
+        "youTubeOAuth2Api": {
+          "id": "REMPLACER_PAR_TON_ID_YOUTUBE",
+          "name": "YouTube account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Publie ou met a jour du contenu sur le site web WordPress (articles, pages). Fournis titre et contenu HTML. Journalise avant publication.",
+        "method": "POST",
+        "url": "={{ $vars.SITE_WP_URL }}/wp-json/wp/v2/posts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"title\": \"{{ $fromAI('titre', 'Le titre de l article') }}\",\n  \"content\": \"{{ $fromAI('contenu', 'Le contenu HTML de l article') }}\",\n  \"status\": \"draft\"\n}",
+        "options": {}
+      },
+      "id": "tool-website",
+      "name": "Outil: Site Web (WordPress)",
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [900, 340]
+    },
+    {
+      "parameters": {
+        "name": "journal",
+        "description": "Ecris une ligne dans le journal de l'agent. TOUJOURS appeler ceci AVANT toute action sensible (envoi email, publication, suppression) et APRES chaque tache terminee. Donne un texte clair decrivant l'action.",
+        "workflowId": {
+          "__rl": true,
+          "value": "REMPLACER_PAR_ID_WORKFLOW_JOURNAL",
+          "mode": "id"
+        },
+        "specifyInputSchema": true,
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"action\": { \"type\": \"string\" },\n    \"details\": { \"type\": \"string\" }\n  }\n}"
+      },
+      "id": "tool-journal",
+      "name": "Outil: Journal",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2,
+      "position": [1040, 340]
+    }
+  ],
+  "connections": {
+    "Quand je parle a l'agent (Chat)": {
+      "main": [[{ "node": "Kill Switch (AGENT_ACTIF)", "type": "main", "index": 0 }]]
+    },
+    "Reveil autonome (toutes les 6h)": {
+      "main": [[{ "node": "Kill Switch (AGENT_ACTIF)", "type": "main", "index": 0 }]]
+    },
+    "Kill Switch (AGENT_ACTIF)": {
+      "main": [[{ "node": "Cerveau de l'agent (AI Agent)", "type": "main", "index": 0 }]]
+    },
+    "Modele Claude (Anthropic)": {
+      "ai_languageModel": [[{ "node": "Cerveau de l'agent (AI Agent)", "type": "ai_languageModel", "index": 0 }]]
+    },
+    "Memoire (30 derniers messages)": {
+      "ai_memory": [[{ "node": "Cerveau de l'agent (AI Agent)", "type": "ai_memory", "index": 0 }]]
+    },
+    "Outil: Recherche Web": {
+      "ai_tool": [[{ "node": "Cerveau de l'agent (AI Agent)", "type": "ai_tool", "index": 0 }]]
+    },
+    "Outil: Gmail": {
+      "ai_tool": [[{ "node": "Cerveau de l'agent (AI Agent)", "type": "ai_tool", "index": 0 }]]
+    },
+    "Outil: YouTube": {
+      "ai_tool": [[{ "node": "Cerveau de l'agent (AI Agent)", "type": "ai_tool", "index": 0 }]]
+    },
+    "Outil: Site Web (WordPress)": {
+      "ai_tool": [[{ "node": "Cerveau de l'agent (AI Agent)", "type": "ai_tool", "index": 0 }]]
+    },
+    "Outil: Journal": {
+      "ai_tool": [[{ "node": "Cerveau de l'agent (AI Agent)", "type": "ai_tool", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templatecredsSetupCompleted": false
+  },
+  "tags": ["agent-autonome"]
+}
