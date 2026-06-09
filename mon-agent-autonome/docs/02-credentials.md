@@ -20,6 +20,9 @@ Tu dois créer 4 connexions dans n8n. Pour chacune : **n8n → Credentials → A
 ## 2. Gmail (OAuth2)
 
 > Le plus simple : utiliser le connecteur Google de n8n.
+> ℹ️ **Mode verrouillé** : l'agent n'a que la **lecture** et la **création de brouillons** —
+> il ne peut pas envoyer d'email. C'est imposé au niveau des outils (aucun outil « envoyer »
+> n'est branché), pas seulement par le prompt.
 
 1. Dans n8n : *Add Credential* → **Gmail OAuth2 API**.
 2. n8n affiche une **URL de redirection** (OAuth Redirect URL) — garde-la.
@@ -58,15 +61,17 @@ Même logique que Gmail, dans le même projet Google Cloud :
 
 ---
 
-## 5. Recherche Web (Brave Search API)
+## 5. Recherche Web (Tavily)
 
-J'ai câblé la recherche sur **Brave Search** (simple et abordable). Tu peux changer pour un autre service.
+J'ai câblé la recherche sur **Tavily** — c'est conçu spécifiquement pour les agents IA :
+résultats propres, déjà résumés, prêts à être consommés par Claude.
 
-1. Va sur https://brave.com/search/api/ → crée un compte → récupère une **API key**.
-2. Mets-la dans la variable n8n `BRAVE_API_KEY` (voir `01-installation-hostinger.md`, étape 2).
+1. Va sur https://tavily.com → crée un compte → récupère ta **API key** (`tvly-...`).
+   (Il existe un palier gratuit généreux pour démarrer.)
+2. Mets-la dans la variable n8n `TAVILY_API_KEY` (voir `01-installation-hostinger.md`, étape 2).
 
-> Alternative : SerpAPI, Tavily, ou même un nœud HTTP vers Google Custom Search.
-> Dis-moi ton préféré et je réadapte le nœud **Outil: Recherche Web**.
+> Alternative possible : Brave Search, SerpAPI, Google Custom Search.
+> Dis-moi si tu veux changer et je réadapte le nœud **Outil: Recherche Web (Tavily)**.
 
 ---
 

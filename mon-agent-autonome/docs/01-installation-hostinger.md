@@ -27,8 +27,10 @@ Crée ces variables :
 | Nom | Valeur | À quoi ça sert |
 |---|---|---|
 | `AGENT_ACTIF` | `true` | Le kill switch. Mets `false` pour tout arrêter. |
-| `BRAVE_API_KEY` | *(ta clé)* | Recherche web (voir `02-credentials.md`) |
+| `TAVILY_API_KEY` | *(ta clé)* | Recherche web (voir `02-credentials.md`) |
 | `SITE_WP_URL` | `https://tonsite.com` | L'URL de ton site WordPress (sans `/` final) |
+| `MAC_TUNNEL_URL` | *(URL du tunnel)* | Pont MacBook — voir `04-pont-macbook.md` |
+| `MAC_SECRET` | *(secret partagé)* | Pont MacBook — **identique** à celui du Mac |
 
 > Si ta version de n8n n'a pas les Variables (plans communautaires anciens), tu peux remplacer
 > `{{ $vars.AGENT_ACTIF }}` etc. directement par les valeurs dans les nœuds. Dis-le moi et je t'adapte les fichiers.

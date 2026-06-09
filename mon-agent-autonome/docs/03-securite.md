@@ -36,8 +36,9 @@ que si tu le lui demandes explicitement. Tu gardes la main sur le dernier clic.
 
 - **Compte Google dédié ?** Si possible, fais pointer l'agent vers un compte Gmail/YouTube
   *secondaire* ou une boîte de gestion, plutôt que ton compte perso principal, au début.
-- **Permissions Gmail minimales** : tu peux limiter l'agent à *lire + brouillons* au départ
-  (ne pas activer l'envoi réel) le temps de tester. Dis-moi si tu veux cette version « lecture seule ».
+- **Gmail verrouillé (déjà fait)** : l'agent n'a que *lecture + brouillons*. Aucun outil d'envoi
+  n'est branché, donc il ne **peut pas** envoyer d'email tout seul, même s'il le voulait. Tu relis
+  et tu envoies. Quand tu seras en confiance, dis-moi si tu veux activer l'envoi autonome.
 - **Budget Anthropic** : mets une limite de dépense (*spend limit*) dans la console Anthropic.
 - **Plafond de fréquence** : le réveil est réglé sur 6h. Ne descends pas trop bas (coûts + quotas).
 - **Relis le journal** régulièrement les premières semaines.
@@ -52,19 +53,18 @@ que si tu le lui demandes explicitement. Tu gardes la main sur le dernier clic.
 
 ---
 
-## Extension MacBook (optionnelle, étape suivante)
+## Brique MacBook (incluse)
 
-Aujourd'hui l'agent tourne **dans le cloud** (Hostinger) — donc il est autonome 24/7 mais il n'a
-**pas** accès à ton Mac. Si tu veux qu'il agisse aussi **localement** (ouvrir des apps, lire/écrire
-des fichiers sur le Mac, lancer des scripts), il y a deux approches :
+La brique MacBook est **fournie** dans ce kit (`workflows/03-pont-macbook.json` +
+`docs/04-pont-macbook.md`). Elle permet à l'agent d'agir **localement** sur ton Mac, mais de façon
+très cadrée :
 
-1. **n8n local en plus** : installer un second n8n directement sur le Mac, qui reçoit des ordres du
-   n8n Hostinger via webhook et exécute des commandes locales. Puissant mais demande que le Mac soit allumé.
-2. **Petit pont local** : un mini-service sur le Mac (ex. un workflow n8n local, ou un script qui
-   écoute un webhook sécurisé) qui exécute des tâches précises et autorisées.
+- **Aucun accès shell libre.** L'agent ne peut appeler que des **actions nommées** d'une liste
+  blanche (lister/lire des fichiers, ouvrir une app, écrire une note…).
+- **Sandbox.** Tout est confiné au dossier `~/AgentAutonome`. Pas de `rm`, pas de `sudo`.
+- **Secret partagé.** Le pont n'accepte que les requêtes portant le bon `MAC_SECRET`.
+- **Argument nettoyé** des caractères shell dangereux avant exécution.
 
-⚠️ Donner à un agent autonome un accès *shell* complet à ton Mac est puissant **et risqué**. Si on
-fait ça, on le cadrera très étroitement (liste blanche de commandes autorisées, pas de `rm`, etc.).
-
-**Dis-moi si tu veux qu'on ajoute la brique MacBook**, et avec quel niveau d'accès (fichiers
-seulement ? apps ? scripts ?). Je te construirai la partie locale en conséquence.
+⚠️ Si tu veux élargir les capacités locales (ex. lancer un script précis), édite la liste blanche
+dans le nœud **Liste blanche (securite)** du workflow du pont — et garde toujours la règle : pas de
+commande destructrice, tout dans la sandbox. Demande-moi et je t'écris l'ajout proprement.

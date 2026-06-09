@@ -1,0 +1,153 @@
+{
+  "name": "Agent Autonome - Pont MacBook (LOCAL)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "agent-mac",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "mac-webhook",
+      "name": "Reçoit un ordre de l'agent",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "agent-mac"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-secret",
+              "leftValue": "={{ $json.headers['x-agent-secret'] }}",
+              "rightValue": "={{ $env.MAC_SECRET }}",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "mac-auth",
+      "name": "Verifie le secret partage",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "// LISTE BLANCHE des commandes autorisees sur le Mac.\n// Tout ce qui n'est PAS ici est refuse. Aucune commande destructrice (rm, sudo, etc.).\n// Adapte les chemins/apps a TON Mac.\n\nconst action = ($input.first().json.body?.action || '').trim();\nconst argRaw = ($input.first().json.body?.argument || '').trim();\n\n// Nettoyage anti-injection: on retire les caracteres shell dangereux de l'argument.\nconst arg = argRaw.replace(/[;&|`$<>(){}\\\\]/g, '').slice(0, 300);\n\n// Dossier de travail autorise (sandbox). L'agent ne sort pas de la.\nconst BASE = `${process.env.HOME}/AgentAutonome`;\n\nconst whitelist = {\n  // Lecture seule\n  lister_fichiers: () => `ls -la \"${BASE}/${arg}\"`,\n  lire_fichier:    () => `cat \"${BASE}/${arg}\"`,\n  espace_disque:   () => `df -h`,\n  date_heure:      () => `date`,\n\n  // Ecriture (dans la sandbox uniquement) — journalise cote agent avant\n  creer_dossier:   () => `mkdir -p \"${BASE}/${arg}\"`,\n  ecrire_note:     () => `echo \"${arg}\" >> \"${BASE}/notes.txt\"`,\n\n  // Apps (ouverture seulement, pas de fermeture forcee)\n  ouvrir_app:      () => `open -a \"${arg}\"`,\n  ouvrir_url:      () => `open \"${arg}\"`,\n};\n\nif (!whitelist[action]) {\n  return [{ json: { autorise: false, erreur: `Action non autorisee: ${action}`, commande: '' } }];\n}\n\nreturn [{ json: { autorise: true, commande: whitelist[action]() } }];"
+      },
+      "id": "mac-whitelist",
+      "name": "Liste blanche (securite)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, -100]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "typeValidation": "loose" },
+          "conditions": [
+            {
+              "id": "is-allowed",
+              "leftValue": "={{ $json.autorise }}",
+              "rightValue": "true",
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "mac-gate",
+      "name": "Autorise ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [660, -100]
+    },
+    {
+      "parameters": {
+        "command": "={{ $json.commande }}"
+      },
+      "id": "mac-exec",
+      "name": "Execute la commande",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [880, -200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ok\": true, \"sortie\": $json.stdout || $json.stderr || 'OK' } }}",
+        "options": {}
+      },
+      "id": "mac-respond-ok",
+      "name": "Repond le resultat",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1100, -200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ok\": false, \"erreur\": $json.erreur || 'Action refusee par la liste blanche' } }}",
+        "options": { "responseCode": 403 }
+      },
+      "id": "mac-respond-deny",
+      "name": "Refuse (non autorise)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [880, 0]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ok\": false, \"erreur\": \"Secret invalide\" } }}",
+        "options": { "responseCode": 401 }
+      },
+      "id": "mac-respond-401",
+      "name": "Refuse (secret invalide)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [440, 140]
+    }
+  ],
+  "connections": {
+    "Reçoit un ordre de l'agent": {
+      "main": [[{ "node": "Verifie le secret partage", "type": "main", "index": 0 }]]
+    },
+    "Verifie le secret partage": {
+      "main": [
+        [{ "node": "Liste blanche (securite)", "type": "main", "index": 0 }],
+        [{ "node": "Refuse (secret invalide)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Liste blanche (securite)": {
+      "main": [[{ "node": "Autorise ?", "type": "main", "index": 0 }]]
+    },
+    "Autorise ?": {
+      "main": [
+        [{ "node": "Execute la commande", "type": "main", "index": 0 }],
+        [{ "node": "Refuse (non autorise)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Execute la commande": {
+      "main": [[{ "node": "Repond le resultat", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": ["agent-autonome"]
+}

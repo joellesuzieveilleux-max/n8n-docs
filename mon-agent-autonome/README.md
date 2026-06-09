@@ -24,10 +24,11 @@ le tout piloté par Claude (Anthropic).
             │                        │── Mémoire: 30 derniers messages
             └───────────┬────────────┘
                         │ (outils)
-   ┌──────────┬─────────┼──────────┬──────────────┬─────────┐
-   ▼          ▼         ▼          ▼              ▼         ▼
- Recherche  Gmail    YouTube    Site Web      Journal   (à venir:
-   Web                          WordPress     (audit)    Drive, etc.)
+   ┌────────┬───────┬───────┬────────┬─────────┬────────┬────────┐
+   ▼        ▼       ▼       ▼        ▼         ▼        ▼        ▼
+ Recherche Gmail  Gmail  YouTube  Site Web  MacBook  Journal
+  (Tavily) lecture brouil.        WordPress  (pont    (audit)
+                                             local)
 ```
 
 - **Cerveau** : le nœud *AI Agent* de n8n, branché sur **Claude**. C'est lui qui décide.
@@ -39,12 +40,14 @@ le tout piloté par Claude (Anthropic).
 
 | Fichier | Rôle |
 |---|---|
-| `workflows/01-agent-principal.json` | Le workflow principal à importer dans n8n |
+| `workflows/01-agent-principal.json` | Le workflow principal à importer dans n8n (Hostinger) |
 | `workflows/02-journal.json` | Le sous-workflow d'audit (journal + traçabilité) |
+| `workflows/03-pont-macbook.json` | Le pont local à importer dans un n8n sur ton Mac |
 | `prompts/system-prompt.md` | Le « cerveau » : les règles de comportement de l'agent |
 | `docs/01-installation-hostinger.md` | Installation pas-à-pas sur ton n8n Hostinger |
-| `docs/02-credentials.md` | Comment connecter Gmail, YouTube, WordPress, Claude |
+| `docs/02-credentials.md` | Comment connecter Gmail, YouTube, WordPress, Claude, Tavily |
 | `docs/03-securite.md` | Sécurité, kill switch, bonnes pratiques (⚠️ à lire) |
+| `docs/04-pont-macbook.md` | Brique MacBook : agir localement sur ton Mac |
 
 ## 🚀 Démarrage rapide
 
@@ -65,11 +68,12 @@ envoyer des emails et publier sans te demander. J'ai donc intégré 3 garde-fous
 
 Je recommande de garder ces garde-fous au moins les premières semaines, le temps de prendre confiance.
 
-## 🖥️ Et l'autonomie sur le MacBook ?
+## 🖥️ Autonomie sur le MacBook ✅
 
 Comme ton n8n tourne sur Hostinger (dans le cloud), l'agent est autonome **côté serveur** : il
-tourne 24/7 même MacBook éteint. C'est le meilleur choix pour la vraie autonomie. ✅
+tourne 24/7 même MacBook éteint.
 
-Si tu veux *en plus* qu'il agisse **localement sur ton Mac** (ouvrir des apps, manipuler des
-fichiers locaux), c'est une étape séparée : il faudra installer un petit pont local sur le Mac.
-Voir la section « Extension MacBook » dans `docs/03-securite.md`. Dis-moi si tu veux qu'on l'ajoute.
+**En plus**, la brique MacBook (incluse) lui permet d'agir **localement sur ton Mac** : lister/lire
+des fichiers, ouvrir des apps, écrire des notes — via une **liste blanche** stricte de commandes
+(aucun accès shell libre, tout est confiné à un dossier `~/AgentAutonome`). Installe-la en suivant
+**`docs/04-pont-macbook.md`**. Le Mac doit être allumé pour cette partie ; le reste tourne dans le cloud.

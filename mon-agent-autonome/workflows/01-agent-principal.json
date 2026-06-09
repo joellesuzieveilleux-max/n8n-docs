@@ -66,7 +66,7 @@
         "promptType": "auto",
         "text": "={{ $json.chatInput || \"Reveil autonome planifie. Consulte ta checklist de taches recurrentes, decide quoi faire en priorite, agis, puis ecris un resume dans le journal.\" }}",
         "options": {
-          "systemMessage": "=Tu es l'agent autonome personnel de l'utilisateur. Consulte le fichier prompts/system-prompt.md pour tes regles completes. Resume: tu peux faire de la recherche web, gerer Gmail, publier sur YouTube et sur le site web, et creer/modifier des workflows n8n. Tu es pleinement autonome MAIS tu journalises CHAQUE action sensible (envoi email, publication, suppression) AVANT de l'executer. Si une action est irreversible et a fort impact (supprimer des emails en masse, publier une video publique), tu l'inscris d'abord au journal avec le tag [ACTION-SENSIBLE]. Date du jour: {{ $now.format('yyyy-MM-dd') }}.",
+          "systemMessage": "=Tu es l'agent autonome personnel de l'utilisateur. Consulte le fichier prompts/system-prompt.md pour tes regles completes. Resume: tu peux faire de la recherche web, LIRE Gmail et creer des BROUILLONS (tu ne peux PAS envoyer d'email), gerer YouTube, publier sur le site web, agir sur le MacBook via le pont local (commandes en liste blanche uniquement), et journaliser. Tu es autonome MAIS tu journalises CHAQUE action sensible (brouillon cree, publication, commande Mac) AVANT de l'executer, avec le tag [ACTION-SENSIBLE]. Publication en brouillon par defaut. Date du jour: {{ $now.format('yyyy-MM-dd') }}.",
           "maxIterations": 25
         }
       },
@@ -88,7 +88,7 @@
       "name": "Modele Claude (Anthropic)",
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.3,
-      "position": [200, 340],
+      "position": [120, 360],
       "credentials": {
         "anthropicApi": {
           "id": "REMPLACER_PAR_TON_ID_ANTHROPIC",
@@ -104,57 +104,47 @@
       "name": "Memoire (30 derniers messages)",
       "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
       "typeVersion": 1.3,
-      "position": [340, 340]
+      "position": [260, 360]
     },
     {
       "parameters": {
-        "toolDescription": "Recherche sur le web. Donne une requete en texte clair. Renvoie des resultats avec titres, liens et extraits. Utilise ceci pour toute recherche d'actualite, de tendances YouTube, de sujets d'articles, etc.",
-        "method": "GET",
-        "url": "https://api.search.brave.com/res/v1/web/search",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            {
-              "name": "q",
-              "value": "={{ $fromAI('requete', 'La requete de recherche en texte clair') }}"
-            },
-            {
-              "name": "count",
-              "value": "8"
-            }
-          ]
-        },
+        "toolDescription": "Recherche sur le web (via Tavily). Donne une requete en texte clair. Renvoie des resultats propres avec titres, liens et extraits, optimises pour l'IA. Utilise ceci pour l'actualite, les tendances YouTube, les sujets d'articles, la verification de faits.",
+        "method": "POST",
+        "url": "https://api.tavily.com/search",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
-              "name": "X-Subscription-Token",
-              "value": "={{ $vars.BRAVE_API_KEY }}"
+              "name": "Authorization",
+              "value": "=Bearer {{ $vars.TAVILY_API_KEY }}"
             }
           ]
         },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"query\": \"{{ $fromAI('requete', 'La requete de recherche en texte clair') }}\",\n  \"search_depth\": \"basic\",\n  \"max_results\": 6\n}",
         "options": {}
       },
       "id": "tool-websearch",
-      "name": "Outil: Recherche Web",
+      "name": "Outil: Recherche Web (Tavily)",
       "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
       "typeVersion": 1.1,
-      "position": [480, 340]
+      "position": [400, 360]
     },
     {
       "parameters": {
         "descriptionType": "manual",
-        "toolDescription": "Gere la boite Gmail de l'utilisateur: lire, chercher, etiqueter, repondre, creer des brouillons. Pour tout envoi reel, journalise d'abord.",
+        "toolDescription": "LIT la boite Gmail: recupere et cherche les emails recents. LECTURE SEULE. Utilise ceci pour savoir ce qui arrive dans la boite.",
         "resource": "message",
         "operation": "getAll",
         "limit": 15,
         "filters": {}
       },
-      "id": "tool-gmail",
-      "name": "Outil: Gmail",
+      "id": "tool-gmail-read",
+      "name": "Outil: Gmail (Lecture)",
       "type": "n8n-nodes-base.gmailTool",
       "typeVersion": 2.1,
-      "position": [620, 340],
+      "position": [520, 360],
       "credentials": {
         "gmailOAuth2": {
           "id": "REMPLACER_PAR_TON_ID_GMAIL",
@@ -165,7 +155,32 @@
     {
       "parameters": {
         "descriptionType": "manual",
-        "toolDescription": "Gere ta chaine YouTube: recuperer les videos, les statistiques, mettre a jour titres et descriptions. La publication d'une nouvelle video doit etre journalisee avant.",
+        "toolDescription": "Cree un BROUILLON d'email dans Gmail (n'envoie PAS). Fournis le destinataire, le sujet et le message. L'utilisateur relira et enverra lui-meme. Journalise avant de creer.",
+        "resource": "draft",
+        "operation": "create",
+        "subject": "={{ $fromAI('sujet', 'Le sujet de l email') }}",
+        "emailType": "text",
+        "message": "={{ $fromAI('message', 'Le corps du brouillon') }}",
+        "options": {
+          "sendTo": "={{ $fromAI('destinataire', 'L adresse email du destinataire') }}"
+        }
+      },
+      "id": "tool-gmail-draft",
+      "name": "Outil: Gmail (Brouillon)",
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.1,
+      "position": [640, 360],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REMPLACER_PAR_TON_ID_GMAIL",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Consulte ta chaine YouTube: videos, statistiques, mise a jour des titres et descriptions. La publication d'une nouvelle video doit etre journalisee avant.",
         "resource": "video",
         "operation": "getAll",
         "limit": 10,
@@ -176,7 +191,7 @@
       "name": "Outil: YouTube",
       "type": "n8n-nodes-base.youTubeTool",
       "typeVersion": 1,
-      "position": [760, 340],
+      "position": [760, 360],
       "credentials": {
         "youTubeOAuth2Api": {
           "id": "REMPLACER_PAR_TON_ID_YOUTUBE",
@@ -186,7 +201,7 @@
     },
     {
       "parameters": {
-        "toolDescription": "Publie ou met a jour du contenu sur le site web WordPress (articles, pages). Fournis titre et contenu HTML. Journalise avant publication.",
+        "toolDescription": "Publie ou met a jour du contenu sur le site web WordPress (articles, pages). Fournis titre et contenu HTML. Cree en BROUILLON par defaut. Journalise avant.",
         "method": "POST",
         "url": "={{ $vars.SITE_WP_URL }}/wp-json/wp/v2/posts",
         "authentication": "genericCredentialType",
@@ -200,12 +215,37 @@
       "name": "Outil: Site Web (WordPress)",
       "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
       "typeVersion": 1.1,
-      "position": [900, 340]
+      "position": [880, 360]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Agit sur le MacBook via le pont local securise. Donne 'action' (une commande de la liste blanche, ex: lister_fichiers, lire_fichier, ouvrir_app, executer_script) et 'argument' (ex: un chemin, un nom d'app). SEULES les commandes en liste blanche fonctionnent. Journalise avant toute action d'ecriture.",
+        "method": "POST",
+        "url": "={{ $vars.MAC_TUNNEL_URL }}/webhook/agent-mac",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Agent-Secret",
+              "value": "={{ $vars.MAC_SECRET }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"action\": \"{{ $fromAI('action', 'La commande de la liste blanche') }}\",\n  \"argument\": \"{{ $fromAI('argument', 'L argument de la commande, ex un chemin de fichier') }}\"\n}",
+        "options": {}
+      },
+      "id": "tool-mac",
+      "name": "Outil: MacBook (pont local)",
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [1000, 360]
     },
     {
       "parameters": {
         "name": "journal",
-        "description": "Ecris une ligne dans le journal de l'agent. TOUJOURS appeler ceci AVANT toute action sensible (envoi email, publication, suppression) et APRES chaque tache terminee. Donne un texte clair decrivant l'action.",
+        "description": "Ecris une ligne dans le journal de l'agent. TOUJOURS appeler ceci AVANT toute action sensible (brouillon, publication, commande Mac) et APRES chaque tache terminee. Donne un texte clair decrivant l'action.",
         "workflowId": {
           "__rl": true,
           "value": "REMPLACER_PAR_ID_WORKFLOW_JOURNAL",
@@ -219,7 +259,7 @@
       "name": "Outil: Journal",
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2,
-      "position": [1040, 340]
+      "position": [1120, 360]
     }
   ],
   "connections": {
@@ -238,16 +278,22 @@
     "Memoire (30 derniers messages)": {
       "ai_memory": [[{ "node": "Cerveau de l'agent (AI Agent)", "type": "ai_memory", "index": 0 }]]
     },
-    "Outil: Recherche Web": {
+    "Outil: Recherche Web (Tavily)": {
       "ai_tool": [[{ "node": "Cerveau de l'agent (AI Agent)", "type": "ai_tool", "index": 0 }]]
     },
-    "Outil: Gmail": {
+    "Outil: Gmail (Lecture)": {
+      "ai_tool": [[{ "node": "Cerveau de l'agent (AI Agent)", "type": "ai_tool", "index": 0 }]]
+    },
+    "Outil: Gmail (Brouillon)": {
       "ai_tool": [[{ "node": "Cerveau de l'agent (AI Agent)", "type": "ai_tool", "index": 0 }]]
     },
     "Outil: YouTube": {
       "ai_tool": [[{ "node": "Cerveau de l'agent (AI Agent)", "type": "ai_tool", "index": 0 }]]
     },
     "Outil: Site Web (WordPress)": {
+      "ai_tool": [[{ "node": "Cerveau de l'agent (AI Agent)", "type": "ai_tool", "index": 0 }]]
+    },
+    "Outil: MacBook (pont local)": {
       "ai_tool": [[{ "node": "Cerveau de l'agent (AI Agent)", "type": "ai_tool", "index": 0 }]]
     },
     "Outil: Journal": {
@@ -259,7 +305,7 @@
   },
   "pinData": {},
   "meta": {
-    "templatecredsSetupCompleted": false
+    "templateCredsSetupCompleted": false
   },
   "tags": ["agent-autonome"]
 }
